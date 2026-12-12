@@ -8,4 +8,5 @@ enum Log {
     static var dialing: Logger { Logger(subsystem: subsystem, category: "dialing") }
     static var audio: Logger { Logger(subsystem: subsystem, category: "audio") }
     static var contacts: Logger { Logger(subsystem: subsystem, category: "contacts") }
+    static var wormhole: Logger { Logger(subsystem: subsystem, category: "wormhole") }
 }

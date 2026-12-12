@@ -6,12 +6,11 @@ import SwiftUI
 /// dialed key's path, then `DHDDomeLit` clipped to the dome. Taps are hit-tested against the same `DHDArtwork` paths.
 ///
 /// Around the renders: a contact shadow, a bloom over lit keys and the dome, keys that sink while pressed, a dome that
-/// breathes once the address is complete, and the kawoosh each time `wormholes` changes.
+/// breathes once the address is complete. The kawoosh plays on the gate, not here.
 struct DialHomeDeviceView: View {
     let dialedSlugs: [String]
     let isDomeActive: Bool
     var isEngaged = false
-    var wormholes = 0
     var tilt: DeviceTilt?
     let onGlyphTap: (String) -> Void
     let onDomeTap: () -> Void
@@ -60,8 +59,6 @@ struct DialHomeDeviceView: View {
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .animation(.easeOut(duration: 0.08), value: touch)
-                .wormholeEffect(origin: CGPoint(x: domePath.boundingRect.midX, y: domePath.boundingRect.midY),
-                                in: geometry.size, radius: pedestal.width * 0.55, trigger: wormholes)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .contentShape(Rectangle())

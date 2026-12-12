@@ -4,9 +4,12 @@ import SwiftUI
 @MainActor
 struct DHDApp: App {
     @State private var dhdModel = DHDViewModel.live()
+    @State private var gateModel = GateViewModel.live()
 
     init() {
+        AppMode.applyLaunchOverride()
         Self.configureTabBarAppearance()
+        if !WormholeConfig.isNearbyDisabled { LiveVoiceChannel.warmUpCodec() }
         guard CartoucheStorage.overridePath == nil else { return }
         do {
             let outcome = try AsyncStorageMigration.live.runIfNeeded()
@@ -18,7 +21,7 @@ struct DHDApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(dhdModel: dhdModel)
+            RootView(dhdModel: dhdModel, gateModel: gateModel)
         }
     }
 

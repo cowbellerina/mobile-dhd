@@ -7,20 +7,33 @@ protocol DHDFeedback: AnyObject {
     func glyphEncoded()
     func wormholeEstablished()
     func dialFailed()
+    func wormholeShutdown()
 }
 
+/// The sound files in DHD/Resources/Sounds, written by scripts/import_sounds.sh.
 enum DHDSound: String, CaseIterable {
     case glyphHit = "SG-1-Glyph-Hit-1"
     case kawoosh = "Kawoosh-1"
     case dialAbort = "SG-1-Dial-Abort"
+    case chevronLock = "Gate-Chevron-Lock"
+    case wormholeShutdown = "Wormhole-Shutdown"
+    case irisClose = "Iris-Close"
+    case irisOpen = "Iris-Open"
+
+    /// UI tests set `DHD_MUTE_SOUNDS=1` so a test run stays silent; the app never sets it.
+    static func areMuted(environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        environment["DHD_MUTE_SOUNDS"] == "1"
+    }
 }
 
 @MainActor
 final class LiveDHDFeedback: DHDFeedback {
-    private let sounds = SoundPlayer()
+    /// `nil` when sounds are muted (UI tests): nothing is loaded or played, and the audio session is left alone.
+    private let sounds: SoundPlayer? = DHDSound.areMuted() ? nil : SoundPlayer()
 
     init() {
-        Task { [sounds] in await sounds.load() }
+        guard let sounds else { return }
+        Task { await sounds.load() }
     }
 
     func glyphEncoded() {
@@ -35,8 +48,31 @@ final class LiveDHDFeedback: DHDFeedback {
         play(.dialAbort)
     }
 
+    func wormholeShutdown() {
+        play(.wormholeShutdown)
+    }
+
     private func play(_ sound: DHDSound) {
-        Task { [sounds] in await sounds.play(sound) }
+        guard let sounds else { return }
+        Task { await sounds.play(sound) }
+    }
+}
+
+extension LiveDHDFeedback: GateFeedback {
+    func chevronLocked() {
+        play(.chevronLock)
+    }
+
+    func dialBlocked() {
+        play(.dialAbort)
+    }
+
+    func irisClosed() {
+        play(.irisClose)
+    }
+
+    func irisOpened() {
+        play(.irisOpen)
     }
 }
 
@@ -68,11 +104,19 @@ private actor SoundPlayer {
                 Log.audio.error("Failed to load \(sound.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
+
+        // On a device the first sound in a launch starts the audio output, which takes a moment, so the first
+        // glyph hit came late. Play one silently now to get that out of the way.
+        if let player = players[.glyphHit] {
+            player.volume = 0
+            player.play()
+        }
     }
 
     /// Restarts the sound if it's already playing, so rapid taps each get a hit.
     func play(_ sound: DHDSound) {
         guard let player = players[sound] else { return }
+        player.volume = 1 // after the silent warm-up in load()
         player.currentTime = 0
         player.play()
     }

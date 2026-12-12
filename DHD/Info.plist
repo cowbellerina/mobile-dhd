@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Only keys the build settings can't express. Everything else is generated (GENERATE_INFOPLIST_FILE). -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_dhd-gate._tcp</string>
+		<string>_dhd-gate._udp</string>
+	</array>
+</dict>
+</plist>

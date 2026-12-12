@@ -85,6 +85,71 @@ final class CartoucheScreenUITests: DHDUITestCase {
         XCTAssertEqual(try savedCartouche().compactMap { $0["id"] as? String }, ["carter"])
     }
 
+    // MARK: - Local
+
+    private var abydos: [String: Any] {
+        ["id": "abydos", "name": "Abydos", "dialingSequence": address]
+    }
+
+    private var chulak: [String: Any] {
+        ["id": "chulak", "name": "Chulak", "dialingSequence": ["orion", "hydra", "gemini", "aries", "norma", "cra", "mic"]]
+    }
+
+    @MainActor
+    private func openLocal(_ app: XCUIApplication) {
+        openCartouche(app)
+        app.buttons["Gates"].tap()
+    }
+
+    @MainActor
+    private func localRow(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["local-cartouche-item-\(id)"].firstMatch
+    }
+
+    @MainActor
+    func testEmptyLocalCartoucheShowsPlaceholder() throws {
+        let app = try launch()
+        openLocal(app)
+
+        XCTAssertTrue(app.staticTexts["No Saved Gates"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testLocalListShowsSeededGate() throws {
+        let app = try launch(cartouche: [hammond], localCartouche: [abydos])
+        openLocal(app)
+
+        XCTAssertTrue(localRow("abydos", in: app).waitForExistence(timeout: 3))
+        XCTAssertEqual(localRow("abydos", in: app).label, "Abydos")
+        XCTAssertFalse(row("hammond", in: app).exists, "Phone addresses stay on the Phone list")
+    }
+
+    @MainActor
+    func testLocalRedialDialsOnDHD() throws {
+        let app = try launch(localCartouche: [abydos])
+        openLocal(app)
+
+        localRow("abydos", in: app).swipeRight()
+        app.buttons["Dial"].tap()
+
+        XCTAssertTrue(app.tabBars.buttons["DHD"].isSelected)
+        waitForLabel("Virgo", of: chevron(1, in: app))
+        waitForLabel("Scorpius", of: chevron(7, in: app), timeout: 10)
+    }
+
+    @MainActor
+    func testLocalDelete() throws {
+        let app = try launch(localCartouche: [abydos, chulak])
+        openLocal(app)
+
+        localRow("abydos", in: app).swipeLeft()
+        app.buttons["Delete"].tap()
+
+        XCTAssertTrue(localRow("chulak", in: app).waitForExistence(timeout: 3))
+        XCTAssertFalse(localRow("abydos", in: app).exists)
+        XCTAssertEqual(try savedLocalCartouche().compactMap { $0["id"] as? String }, ["chulak"])
+    }
+
     @MainActor
     func testAddressSavedOnDHDAppearsInCartouche() throws {
         let app = try launch()

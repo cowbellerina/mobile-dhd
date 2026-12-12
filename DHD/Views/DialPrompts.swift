@@ -4,6 +4,8 @@ import SwiftUI
 /// main action. Swiping the sheet away keeps the address dialed, so tapping the dome brings it back; Discard clears it.
 struct UnknownAddressSheet: View {
     let sequence: [String]
+    /// The last dial couldn't search for nearby gates: says why.
+    var gatesUnreachable = false
     let onSave: () -> Void
     let onDiscard: () -> Void
 
@@ -17,6 +19,10 @@ struct UnknownAddressSheet: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                if gatesUnreachable {
+                    SettingsHint(message: "Nearby gates can't be reached while Local Network access is off.",
+                                 identifier: "gates-unreachable-hint")
+                }
             }
 
             ChevronDisplayView(sequence: sequence, tileSize: 36, verticalPadding: Theme.Spacing.xs)
@@ -41,7 +47,7 @@ struct UnknownAddressSheet: View {
         .padding(.horizontal, Theme.Spacing.lg)
         .padding(.top, Theme.Spacing.xl)
         .padding(.bottom, Theme.Spacing.sm)
-        .presentationDetents([.height(340)])
+        .fittedSheet()
         .presentationDragIndicator(.visible)
     }
 }
@@ -70,7 +76,7 @@ struct SavedBanner: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder
     func prominentButtonStyle() -> some View {
         if #available(iOS 26, *) {

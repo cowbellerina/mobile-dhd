@@ -100,4 +100,5 @@ def main() -> None:
     render("DHDDomeLit", args.assets)
 
 
-main()
+if __name__ == "__main__":  # Blender runs -P scripts as __main__; render_gate_layers.py imports helpers
+    main()

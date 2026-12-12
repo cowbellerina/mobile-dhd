@@ -25,3 +25,14 @@ art/dhd/assets/
 
 # Agent planning notes (superpowers)
 docs/superpowers/
+
+# Python bytecode (scripts)
+__pycache__/
+
+# The bought iris model and the scene built from it: licensed for use in the app, not for sharing (see docs/artwork.md)
+art/iris/source/
+art/iris/iris.blend
+
+# The community gate model and the scene built from it: bought, not ours to share (see docs/artwork.md)
+art/gate/source/
+art/gate/community.blend

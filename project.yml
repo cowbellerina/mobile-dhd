@@ -15,9 +15,9 @@ settings:
   base:
     SWIFT_VERSION: "5.10"
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "2.0.0"
+    MARKETING_VERSION: "2.1.0"
     # Continues from the Expo app: highest EAS-built iOS build number was 5 (1.1.0, 2026-03-10).
-    CURRENT_PROJECT_VERSION: "6"
+    CURRENT_PROJECT_VERSION: "7"
 
 targets:
   DHD:
@@ -35,7 +35,11 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
         GENERATE_INFOPLIST_FILE: YES
+        # Holds NSBonjourServices (an array, which INFOPLIST_KEY_ settings can't express); merged with the generated keys.
+        INFOPLIST_FILE: DHD/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: DHD
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "DHD uses the local network to open wormholes to nearby gates."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "DHD uses the microphone so you can talk through an open wormhole."
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

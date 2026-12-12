@@ -22,20 +22,23 @@ These are already set up in `project.yml` (September 2026):
   certificate, Xcode's export encodes the "å" in the certificate name differently from the certificate itself, and
   App Store Connect rejects the upload as *Invalid Signature* (ITMS-90035). `ExportOptions.plist` below selects the
   local certificate.
-- **Build number:** `CURRENT_PROJECT_VERSION: "6"`. EAS managed the Expo app's build numbers remotely, and the
-  highest it ever produced was 5 (1.1.0, 2026-03-10), even though its counter was later set back to 4. From now on,
-  build numbers are bumped by hand in `project.yml` (see *Release* below).
+- **Build number:** bumped by hand in `project.yml` (see *Release* below). The Expo app's builds went up to 5;
+  2.0.0, the first native release, was build 6, and 2.1.0 (Stargate mode) is build 7.
 
 ### Privacy
 
-The native app picks contacts with the system contact picker, which runs outside the app, so it **no longer asks for
-Contacts permission**. Nothing else changed: no data leaves the device.
+The app picks contacts with the system contact picker, which runs outside the app, so it doesn't ask for Contacts
+permission. Stargate mode (2.1.0) asks for two permissions: **Local Network**, to find nearby phones, and the
+**Microphone**, for talking through a wormhole. Voice goes straight to the other phone and nowhere else; no data
+reaches you or any server.
 
-1. Update the privacy policy: set the *Last updated* date in [`PRIVACY.md`](../PRIVACY.md). The policy is served from
-   `main`, so it only takes effect once this branch has replaced `main`. In App Store Connect → *App Information*,
-   check that the *Privacy Policy URL* is `https://github.com/cowbellerina/mobile-dhd/blob/main/PRIVACY.md`.
-2. In App Store Connect → *App Privacy*, confirm the answers still hold. With no data collected or sent off the
-   device, *Data Not Collected* remains correct.
+Whenever [`PRIVACY.md`](../PRIVACY.md) changes:
+
+1. Set its *Last updated* date. The policy is served from `main` (App Store Connect → *App Information* → *Privacy
+   Policy URL*: `https://github.com/cowbellerina/mobile-dhd/blob/main/PRIVACY.md`), so merge it to `main` before
+   submitting a build for review, external TestFlight included.
+2. In App Store Connect → *App Privacy*, confirm the answers still hold. Data that only travels between users' own
+   devices isn't collected, so *Data Not Collected* remains correct.
 
 ---
 
@@ -49,21 +52,11 @@ scripts/test.sh
 
 All unit and UI tests must pass. Contact UI tests are skipped if the simulator's sample contacts are missing.
 
-### Upgrade from the Expo app (first native release only)
+### Upgrade from the Expo app
 
-This is the release's main risk: existing users' saved addresses must carry over. Test the real upgrade path on a
-device using TestFlight, which replaces the installed app and keeps its data like an App Store update does.
-
-1. Install **DHD 1.1.0 from the App Store** on a test iPhone.
-2. Save **at least 8 addresses**. Past about 7 entries AsyncStorage moves the data into a separate file, so this
-   exercises both storage paths. Note the names.
-3. Upload a native build and install it from **TestFlight** over the App Store version (see *Release*, steps 1–3).
-4. Open the Cartouche tab: every address must be listed. Re-dial one and confirm the correct contact is called.
-5. Optional: connect the iPhone to the Mac, open Console.app, select the device and filter by subsystem
-   `com.cowbellerina.mobile-dhd`. On first launch you should see `Cartouche migration: migrated(entryCount: N)`.
-
-The migration never deletes the Expo app's files, so if it fails, a fixed build can still import them. It only runs
-while no native Cartouche exists. If a faulty build already created one, the fix has to handle that case.
+Done for 2.0.0, the first native release: existing users' Cartouche carried over from the Expo app. The migration
+still runs for anyone updating straight from 1.x, so keep `AsyncStorageMigrationTests` passing; there's no need to
+repeat the TestFlight upgrade test unless the migration changes. (The steps are in this file's history, at `v2.0.0`.)
 
 ### Manual checks on a device
 
@@ -75,6 +68,17 @@ The simulator can't cover these:
 - [ ] Saving an address with the contact picker, including a contact with several numbers
 - [ ] VoiceOver: glyph keys, dome, chevrons and Cartouche rows are announced and usable
 - [ ] iPad: layout in portrait
+
+Stargate mode needs two devices, one in Stargate mode and one dialing its address from the DHD:
+
+- [ ] First use asks for Local Network (both) and the Microphone (when the first wormhole opens)
+- [ ] The gate's chevrons lock with their sounds, the kawoosh plays on both, then both talk over the loudspeaker
+- [ ] Mute stops only your own microphone; *End* or the dome on the DHD shuts the wormhole down on both
+- [ ] Closing the iris during a call pauses sound both ways; dialing a closed iris locks the chevrons, then the DHD
+      shows *Iris Closed*
+- [ ] A third device dialing a gate in a call gets *Gate Busy*
+- [ ] With the microphone denied, the wormhole still opens and you can listen
+- [ ] After a wormhole to a new gate closes, the DHD offers to save it to the *Gates* list
 
 ---
 
@@ -141,20 +145,28 @@ run the manual checks above.
 
 1. Go to [appstoreconnect.apple.com](https://appstoreconnect.apple.com) and open *DHD*.
 2. Create a new version matching `MARKETING_VERSION`.
-3. Replace the screenshots: the Expo app's no longer match the photoreal DHD and the native controls. App Store
-   Connect needs a set for the largest iPhone (6.9", e.g. *iPhone 18 Pro Max*: 1320 × 2868) and, because the app also
-   runs on iPad, the largest iPad (13", e.g. *iPad Pro 13-inch (M4)*: 2064 × 2752); it scales those down for smaller
-   devices. Take them in the simulator with sample data, e.g. idle DHD, a dialed address, the save sheet and the
-   Cartouche. *Device → Trigger Screenshot* in Simulator, or `xcrun simctl io booted screenshot <file>.png`, saves
-   them at full resolution. Set a clean status bar first:
-   `xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100`.
-4. Fill in **What's New**. For the first native release, for example: *"Rebuilt from the ground up for iOS: faster
-   launch, VoiceOver support, choose which number to save for contacts with several, and no Contacts permission
-   needed."*
-5. Attach the build.
-6. For the first native release, choose **Phased Release** under *Version Release*. The update then reaches users
-   over 7 days, and you can pause it if migration problems are reported.
-7. Click **Submit for Review**.
+3. Replace the screenshots if the app's look changed. App Store Connect needs one iPhone set and, because the app
+   also runs on iPad, one iPad set (13", *iPad Pro 13-inch*: 2064 × 2752); it scales those down for smaller devices.
+   Each slot takes only its own sizes: 1320 × 2868 for 6.9" (*iPhone 18 Pro Max*), 1206 × 2622 for 6.3" (*iPhone 18
+   Pro*). Use PNGs without transparency. Take them in the simulator with sample data
+   (copy `cartouche.json`, `local-cartouche.json` and `gate.json` into the app's *Library/Application Support*, from
+   `xcrun simctl get_app_container booted com.cowbellerina.mobile-dhd data`). The iPhone set walks through saving
+   an address to a contact (dial a new address, *Save to Contact…*, the "added to Cartouche" banner, the Cartouche),
+   then a wormhole from the DHD and from the gate. Add contacts to pick with `xcrun simctl addmedia booted
+   contacts.vcf`. Two simulators on one Mac can open a wormhole to each other: put one in Stargate mode and dial its
+   address from the other. Set a clean status bar first:
+   `xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100`, then save each
+   screen with `xcrun simctl io booted screenshot <file>.png`. The 2.1.0 set is kept outside git, in
+   `build/app-store-screenshots/` (`iphone-6.3-v2/` and `ipad-13/` hold the upload-ready copies).
+4. Fill in **What's New**, and update the promotional text, description and keywords if the features changed. All
+   of them are in [app-store.md](app-store.md).
+5. Under *App Review Information*, paste the step-by-step notes from
+   [app-store.md](app-store.md#app-review-notes): the reviewer needs them to set up a call between two devices. Attach
+   the screen recording named there too.
+6. Attach the build.
+7. Optionally choose **Phased Release** under *Version Release*: the update then reaches users over 7 days, and you
+   can pause it if problems are reported.
+8. Click **Submit for Review**.
 
 ---
 

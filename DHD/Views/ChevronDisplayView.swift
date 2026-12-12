@@ -67,6 +67,9 @@ struct ChevronTile: View {
             .offset(x: -tile.minX * unit, y: -tile.minY * unit)
             .frame(width: size, height: size, alignment: .topLeading)
             .clipped()
+            // Clipping hides the rest of the atlas but doesn't shrink its hit area; without this, a tile swallows
+            // taps meant for views around it.
+            .contentShape(Rectangle())
             .accessibilityHidden(true)
     }
 }

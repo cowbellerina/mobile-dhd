@@ -3,12 +3,13 @@ import XCTest
 
 @MainActor
 private final class FeedbackSpy: DHDFeedback {
-    enum Event: Equatable { case glyph, wormhole, failed }
+    enum Event: Equatable { case glyph, wormhole, failed, shutdown }
     private(set) var events: [Event] = []
 
     func glyphEncoded() { events.append(.glyph) }
     func wormholeEstablished() { events.append(.wormhole) }
     func dialFailed() { events.append(.failed) }
+    func wormholeShutdown() { events.append(.shutdown) }
 }
 
 private actor DelayRecorder {
