@@ -13,6 +13,8 @@ final class MultipeerLink: WormholeLink {
     private let delegate: SessionDelegate
     private var peer: MCPeerID?
     private var isClosed = false
+    /// Stops whatever keeps the connection's radio up; run once, when the link closes. See `keepUntilClosed(_:)`.
+    private var stopKeepAlive: (@MainActor () -> Void)?
 
     init(localPeer: MCPeerID) {
         session = MCSession(peer: localPeer, securityIdentity: nil, encryptionPreference: .required)
@@ -29,12 +31,25 @@ final class MultipeerLink: WormholeLink {
         send(.audio(packet), mode: .unreliable)
     }
 
+    /// Runs `stop` when the link closes (at once if it already has), so whatever keeps the connection up lasts as
+    /// long as the link.
+    func keepUntilClosed(_ stop: @escaping @MainActor () -> Void) {
+        guard !isClosed else {
+            stop()
+            return
+        }
+        stopKeepAlive = stop
+    }
+
     func close() {
         guard !isClosed else { return }
         isClosed = true
         onEvent = nil
         onConnected = nil
         session.disconnect()
+        let stop = stopKeepAlive
+        stopKeepAlive = nil
+        stop?()
     }
 
     private func send(_ frame: WormholeFrame, mode: MCSessionSendDataMode) {

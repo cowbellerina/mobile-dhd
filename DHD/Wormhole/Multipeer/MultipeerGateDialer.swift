@@ -21,9 +21,13 @@ final class MultipeerGateDialer: GateDialer {
         browser.startBrowsingForPeers()
         let probe = LocalNetworkProbe()
         probe.start { search.localNetworkDenied = $0 }
+        // Set once a connected link has taken the browser over (see `connect`).
+        var linkKeepsBrowsing = false
         defer {
-            browser.stopBrowsingForPeers()
-            browser.delegate = nil
+            if !linkKeepsBrowsing {
+                browser.stopBrowsingForPeers()
+                browser.delegate = nil
+            }
             probe.stop()
             // The browser holds its delegate weakly.
             withExtendedLifetime(delegate) {}
@@ -54,7 +58,9 @@ final class MultipeerGateDialer: GateDialer {
             try? await Task.sleep(for: WormholeConfig.chevronLocking(glyphs: address.count) - Self.irisKnock)
             return .irisClosed
         case .available:
-            return await connect(to: gate.peer, from: localPeer, proof: proof, browser: browser)
+            let result = await connect(to: gate.peer, from: localPeer, proof: proof, browser: browser)
+            if case .connected = result { linkKeepsBrowsing = true }
+            return result
         }
     }
 
@@ -90,6 +96,11 @@ final class MultipeerGateDialer: GateDialer {
         }
         link.onConnected = nil
         link.onEvent = nil
+        // Keep browsing while the wormhole is open. Without a Bonjour browse or advertisement, iOS turns peer-to-peer
+        // Wi-Fi off a few seconds later, even with this session on it, and a wormhole that isn't on a shared Wi-Fi
+        // network drops.
+        browser.delegate = nil
+        link.keepUntilClosed { browser.stopBrowsingForPeers() }
         return .connected(link, gateName: gateName)
     }
 }
