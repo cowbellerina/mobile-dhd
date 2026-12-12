@@ -58,14 +58,41 @@ final class MultipeerGateDialer: GateDialer {
             try? await Task.sleep(for: WormholeConfig.chevronLocking(glyphs: address.count) - Self.irisKnock)
             return .irisClosed
         case .available:
-            let result = await connect(to: gate.peer, from: localPeer, proof: proof, browser: browser)
-            if case .connected = result { linkKeepsBrowsing = true }
-            return result
+            var gate = gate
+            for attempt in 1...WormholeConfig.connectAttempts {
+                if attempt > 1 { Log.wormhole.info("Retrying the gate (attempt \(attempt, privacy: .public))") }
+                let proof = GateFingerprint.proof(of: address, nonce: gate.advert.nonce)
+                switch await connect(to: gate.peer, from: localPeer, proof: proof, browser: browser) {
+                case .connected(let link, let gateName):
+                    linkKeepsBrowsing = true
+                    return .connected(link, gateName: gateName)
+                case .failed:
+                    return .notFound
+                case .neverConnected:
+                    guard (try? await Task.sleep(for: WormholeConfig.connectRetryPause)) != nil else { return .notFound }
+                    // Ask again under the gate's latest advertisement: its nonce changes with its status.
+                    guard let latest = search.pick(address) else { return .notFound }
+                    switch latest.advert.status {
+                    case .available: gate = latest
+                    case .busy: return .busy
+                    case .irisClosed: return .notFound
+                    }
+                }
+            }
+            return .notFound
         }
     }
 
+    private enum ConnectAttempt {
+        case connected(MultipeerLink, gateName: String?)
+        /// The session never connected; a fresh attempt may get through.
+        case neverConnected
+        /// Dropped after connecting, no hello, or the dial was cancelled.
+        case failed
+    }
+
     private func connect(to peer: MCPeerID, from localPeer: MCPeerID, proof: Data,
-                         browser: MCNearbyServiceBrowser) async -> GateDialResult {
+                         browser: MCNearbyServiceBrowser) async -> ConnectAttempt {
         let link = MultipeerLink(localPeer: localPeer)
         var isConnected = false, failed = false, hello: String?? = nil
         link.onConnected = { isConnected = true }
@@ -77,9 +104,9 @@ final class MultipeerGateDialer: GateDialer {
             }
         }
         browser.invitePeer(peer, to: link.session, withContext: proof,
-                           timeout: TimeInterval(WormholeConfig.connectTimeout.components.seconds))
+                           timeout: TimeInterval(WormholeConfig.connectAttemptTimeout.components.seconds))
 
-        let connectDeadline = ContinuousClock.now + WormholeConfig.connectTimeout
+        let connectDeadline = ContinuousClock.now + WormholeConfig.connectAttemptTimeout
         var helloDeadline: ContinuousClock.Instant?
         while hello == nil, !failed {
             let now = ContinuousClock.now
@@ -92,7 +119,7 @@ final class MultipeerGateDialer: GateDialer {
         guard let gateName = hello, !failed, !Task.isCancelled else {
             Log.wormhole.info("Connecting to the gate failed (connected: \(isConnected, privacy: .public))")
             link.close()
-            return .notFound
+            return isConnected || Task.isCancelled ? .failed : .neverConnected
         }
         link.onConnected = nil
         link.onEvent = nil

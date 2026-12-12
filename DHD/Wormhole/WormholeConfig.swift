@@ -6,8 +6,14 @@ enum WormholeConfig {
     static let serviceType = "dhd-gate"
     /// How long the DHD looks for a gate before falling back to the phone Cartouche.
     static let searchTimeout: Duration = .seconds(2)
-    /// From the invitation to a connected session.
-    static let connectTimeout: Duration = .seconds(10)
+    /// From an invitation to a connected session. Over peer-to-peer Wi-Fi a few meters apart, an attempt sometimes
+    /// stalls halfway and never connects, while a fresh one gets through, so the DHD gives up on it early and tries
+    /// again.
+    static let connectAttemptTimeout: Duration = .seconds(8)
+    /// How many times the DHD invites the gate before it gives up on it.
+    static let connectAttempts = 3
+    /// The pause between attempts, so the gate's latest advertisement can arrive.
+    static let connectRetryPause: Duration = .milliseconds(500)
     /// From a connected session to the gate's hello, sent once its chevrons have locked: seven spins and locks
     /// (about 8 s) with room to spare.
     static let helloTimeout: Duration = .seconds(15)

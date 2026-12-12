@@ -33,6 +33,20 @@ final class MultipeerPolicyTests: XCTestCase {
         XCTAssertEqual(GateHostPolicy.decide(proof: proof, address: address, nonce: nonce, status: .busy), .decline)
     }
 
+    func testPendingRequestFromAnotherDHDMakesTheGateBusy() {
+        XCTAssertEqual(GateHostPolicy.status(.available, pending: .none), .available)
+        XCTAssertEqual(GateHostPolicy.status(.available, pending: .fromAnotherPeer), .busy)
+        XCTAssertEqual(GateHostPolicy.status(.irisClosed, pending: .fromAnotherPeer), .busy)
+    }
+
+    func testRetryFromTheSameDHDIsDecidedAsIfNothingWerePending() {
+        let proof = GateFingerprint.proof(of: address, nonce: nonce)
+        XCTAssertEqual(GateHostPolicy.decide(proof: proof, address: address, nonce: nonce,
+                                             status: GateHostPolicy.status(.available, pending: .fromSamePeer)),
+                       .accept)
+        XCTAssertEqual(GateHostPolicy.status(.irisClosed, pending: .fromSamePeer), .irisClosed)
+    }
+
     // MARK: - Dialer
 
     private func advert(_ address: DialingSequence, _ status: GateStatus) -> GateAdvert {

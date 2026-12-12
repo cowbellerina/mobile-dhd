@@ -15,8 +15,10 @@ final class MultipeerGateHost: GateHost {
     private var address: DialingSequence = []
     private var nonce = ""
     private var status = GateStatus.available
-    /// An accepted request that hasn't connected yet. While set, further requests are declined.
+    /// An accepted request that hasn't connected yet. While set, requests from other DHDs are declined.
     private var connecting: MultipeerLink?
+    /// The DHD that made the `connecting` request. Its retry replaces that request.
+    private var connectingPeer: MCPeerID?
 
     init() {
         delegate.owner = self
@@ -43,20 +45,33 @@ final class MultipeerGateHost: GateHost {
         probe.stop()
         connecting?.close()
         connecting = nil
+        connectingPeer = nil
         Log.wormhole.info("Stopped advertising")
     }
 
-    fileprivate func invitation(context: Data?, respond: @escaping (Bool, MCSession?) -> Void) {
+    fileprivate func invitation(from peer: MCPeerID, context: Data?, respond: @escaping (Bool, MCSession?) -> Void) {
+        let pending: GateHostPolicy.Pending = if connecting == nil { .none }
+            else if connectingPeer == peer { .fromSamePeer }
+            else { .fromAnotherPeer }
         let decision = GateHostPolicy.decide(proof: context, address: address, nonce: nonce,
-                                             status: connecting == nil ? status : .busy)
-        Log.wormhole.info("Invitation: \(String(describing: decision), privacy: .public)")
+                                             status: GateHostPolicy.status(status, pending: pending))
+        let retry = pending == .fromSamePeer ? " (retry)" : ""
+        Log.wormhole.info("Invitation: \(String(describing: decision), privacy: .public)\(retry, privacy: .public)")
+        if pending == .fromSamePeer {
+            // The DHD gave up on its first attempt and has closed it; drop ours too.
+            connecting?.close()
+            connecting = nil
+            connectingPeer = nil
+        }
         switch decision {
         case .accept:
             let link = MultipeerLink(localPeer: localPeer)
             connecting = link
+            connectingPeer = peer
             link.onConnected = { [weak self, weak link] in
                 guard let self, let link, connecting === link else { return }
                 connecting = nil
+                connectingPeer = nil
                 link.onConnected = nil
                 link.onEvent = nil
                 onIncoming?(.connected(link))
@@ -64,6 +79,7 @@ final class MultipeerGateHost: GateHost {
             link.onEvent = { [weak self, weak link] event in
                 guard let self, event == .disconnected, connecting === link else { return }
                 connecting = nil
+                connectingPeer = nil
             }
             respond(true, link.session)
         case .block:
@@ -87,9 +103,10 @@ private final class AdvertiserDelegate: NSObject, MCNearbyServiceAdvertiserDeleg
     func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID,
                     withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
         let respond = UncheckedSendable(value: invitationHandler)
+        let peer = UncheckedSendable(value: peerID)
         Task { @MainActor [weak owner] in
             guard let owner else { return respond.value(false, nil) }
-            owner.invitation(context: context, respond: respond.value)
+            owner.invitation(from: peer.value, context: context, respond: respond.value)
         }
     }
 

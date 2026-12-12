@@ -33,6 +33,19 @@ enum GateHostPolicy {
         case .busy: return .decline
         }
     }
+
+    /// An accepted request that hasn't connected yet, and who made it.
+    enum Pending: Sendable {
+        case none
+        /// The same DHD asking again: its first attempt timed out, so it replaces that one.
+        case fromSamePeer
+        case fromAnotherPeer
+    }
+
+    /// The status a new request is decided under: busy while another DHD's request is still connecting.
+    static func status(_ status: GateStatus, pending: Pending) -> GateStatus {
+        pending == .fromAnotherPeer ? .busy : status
+    }
 }
 
 /// Which nearby gate a DHD dials.
